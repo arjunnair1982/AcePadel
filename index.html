@@ -10,11 +10,11 @@
   :root {
     --court-green: #1B4332;
     --court-green-light: #2D6A4F;
-    --court-line: rgba(255,255,255,0.85);
     --gold: #E8B931;
     --gold-glow: #F5D060;
     --cream: #F5F5F0;
     --dark: #0B1F15;
+    --sky: #5B7C8A;
     --text-light: rgba(255,255,255,0.9);
     --text-muted: rgba(255,255,255,0.55);
   }
@@ -74,47 +74,58 @@
 
   canvas#gameCanvas {
     display: block;
-    background: var(--court-green);
-    border-radius: 8px;
+    border-radius: 12px;
     box-shadow:
-      0 0 60px rgba(27,67,50,0.6),
-      inset 0 0 80px rgba(0,0,0,0.2);
+      0 20px 60px rgba(0,0,0,0.4),
+      0 0 80px rgba(27,67,50,0.3);
     touch-action: none;
   }
 
-  /* ── SCORE OVERLAY ── */
-  .score-bar {
+  /* ── STATS OVERLAY ── */
+  .stats-bar {
     position: absolute;
-    top: 8px;
+    top: 14px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 24px;
+    gap: 20px;
     align-items: center;
     z-index: 15;
-    background: rgba(11,31,21,0.75);
-    backdrop-filter: blur(10px);
-    padding: 6px 20px;
+    background: rgba(11,31,21,0.7);
+    backdrop-filter: blur(12px);
+    padding: 8px 18px;
     border-radius: 100px;
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(232,185,49,0.15);
+    pointer-events: none;
   }
-  .score-bar .label {
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .stat .label {
     font-family: 'Bebas Neue', cursive;
-    font-size: 0.8rem;
-    letter-spacing: 0.12em;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
     color: var(--text-muted);
   }
-  .score-bar .val {
+  .stat .val {
     font-family: 'Bebas Neue', cursive;
-    font-size: 1.4rem;
+    font-size: 1.3rem;
     color: var(--gold);
-    min-width: 20px;
+    min-width: 24px;
     text-align: center;
+    line-height: 1;
+    transition: transform 0.15s;
   }
-  .score-bar .divider {
+  .stat .val.pulse {
+    transform: scale(1.25);
+  }
+  .divider {
     width: 1px;
-    height: 20px;
-    background: rgba(255,255,255,0.15);
+    height: 24px;
+    background: rgba(255,255,255,0.12);
   }
 
   /* ── BOTTOM PANEL ── */
@@ -138,16 +149,11 @@
   .prompt-pills {
     display: flex;
     gap: 8px;
-    overflow-x: auto;
     padding-bottom: 4px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
     justify-content: center;
     flex-wrap: wrap;
   }
-  .prompt-pills::-webkit-scrollbar { display: none; }
   .pill {
-    flex-shrink: 0;
     padding: 6px 14px;
     border-radius: 100px;
     border: 1px solid rgba(232,185,49,0.25);
@@ -164,7 +170,6 @@
     border-color: rgba(232,185,49,0.45);
     transform: scale(1.03);
   }
-
   .credit {
     margin-top: 10px;
     font-size: 0.65rem;
@@ -195,7 +200,7 @@
   @media (min-width: 768px) {
     .header h1 { font-size: 2.8rem; }
     .header p { font-size: 0.95rem; }
-    .score-bar .val { font-size: 1.6rem; }
+    .stat .val { font-size: 1.6rem; }
     .pill { font-size: 0.8rem; padding: 8px 18px; }
   }
 </style>
@@ -206,25 +211,24 @@
 
   <header class="header">
     <h1>ACE PADEL COACH</h1>
-    <p>Tap to rally &bull; Talk to your AI coach anytime</p>
+    <p>Rally against the wall &bull; Talk to Ace anytime</p>
   </header>
 
   <div class="game-container">
-    <div class="score-bar">
-      <div><div class="label">YOU</div><div class="val" id="playerScore">0</div></div>
+    <div class="stats-bar">
+      <div class="stat"><div class="label">RALLY</div><div class="val" id="rally">0</div></div>
       <div class="divider"></div>
-      <div><div class="label">ACE</div><div class="val" id="aiScore">0</div></div>
+      <div class="stat"><div class="label">BEST</div><div class="val" id="best">0</div></div>
     </div>
     <canvas id="gameCanvas"></canvas>
   </div>
 
   <div class="bottom-panel">
-    <p class="coach-prompt">Tap the <strong>widget</strong> to talk to Ace &mdash; ask anything about padel</p>
+    <p class="coach-prompt">Tap the <strong>orb</strong> to talk to Ace &mdash; ask anything about padel</p>
     <div class="prompt-pills">
       <div class="pill">How do I hit a bandeja?</div>
       <div class="pill">Best racket for beginners?</div>
-      <div class="pill">Where should I position?</div>
-      <div class="pill">Explain the Star Point rule</div>
+      <div class="pill">Explain court positioning</div>
     </div>
     <p class="credit">Built by <a href="https://lisbonaiprograms.com" target="_blank">Lisbona AI Programs</a></p>
   </div>
@@ -236,9 +240,11 @@
 <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
 
 <script>
-// ═══════════════════════════════════════════
-//  MINI PADEL GAME — top-down 2D rally
-// ═══════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+//  WALL RALLY — meditative side-view padel practice
+//  You stand in the court, hit the ball against the back wall.
+//  Move left/right, time your swing. Count your rally.
+// ═══════════════════════════════════════════════════════════════
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -246,9 +252,9 @@ const ctx = canvas.getContext('2d');
 // ── Sizing ──
 function resize() {
   const container = canvas.parentElement;
-  const maxW = Math.min(container.clientWidth - 24, 420);
-  const maxH = container.clientHeight - 50;
-  const aspect = 2 / 1; // padel court is 2:1
+  const maxW = Math.min(container.clientWidth - 24, 520);
+  const maxH = container.clientHeight - 40;
+  const aspect = 3 / 4; // portrait-ish, better for mobile
   let w = maxW;
   let h = w / aspect;
   if (h > maxH) { h = maxH; w = h * aspect; }
@@ -256,334 +262,588 @@ function resize() {
   canvas.height = Math.floor(h);
 }
 resize();
-window.addEventListener('resize', () => { resize(); });
+
+// ── Best score persistence ──
+let bestRally = 0;
+try {
+  bestRally = parseInt(localStorage.getItem('acePadelBest') || '0', 10);
+} catch(e) {}
+document.getElementById('best').textContent = bestRally;
 
 // ── Game State ──
+// Side view: ball travels forward to wall, bounces back to player
+// We simulate 3D with "z" (depth): z=0 is player, z=1 is wall
 const state = {
-  playerScore: 0,
-  aiScore: 0,
-  ball: { x:0, y:0, vx:0, vy:0, r:0, speed:0 },
-  player: { x:0, y:0, w:0, h:0 },
-  ai: { x:0, y:0, w:0, h:0 },
-  serving: true,
-  serveTimer: 0,
-  rallyCount: 0,
+  rally: 0,
+  ball: {
+    x: 0,        // horizontal position (0 to 1)
+    z: 0.15,     // depth (0 = at player, 1 = at wall)
+    y: 0.5,      // vertical (0 = ground, 1 = top)
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    bouncing: false,
+    hasBounced: false, // has ball bounced on floor after wall?
+  },
+  player: {
+    x: 0.5,      // horizontal position (0-1)
+    swinging: false,
+    swingProgress: 0,
+  },
+  state: 'waiting', // waiting | serving | playing | missed
+  missedTimer: 0,
   particles: [],
-  state: 'serve', // serve | play | point
-  pointTimer: 0,
-  lastHit: 'none',
+  breathPhase: 0,
+  sparkles: [], // ambient court sparkles
 };
 
-function initPositions() {
-  const W = canvas.width, H = canvas.height;
-  const paddleW = W * 0.18, paddleH = H * 0.03;
-  const ballR = Math.max(W * 0.018, 4);
-
-  state.player = { x: W/2 - paddleW/2, y: H * 0.85, w: paddleW, h: paddleH };
-  state.ai     = { x: W/2 - paddleW/2, y: H * 0.12, w: paddleW, h: paddleH };
-  state.ball   = { x: W/2, y: H * 0.78, vx: 0, vy: 0, r: ballR, speed: H * 0.008 };
-  state.lastHit = 'none';
-  state.rallyCount = 0;
+// Seed some ambient sparkles
+for (let i = 0; i < 25; i++) {
+  state.sparkles.push({
+    x: Math.random(),
+    y: Math.random() * 0.6,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.5 + Math.random() * 1.5,
+  });
 }
-initPositions();
 
 // ── Input ──
-let pointerX = canvas.width / 2;
+let pointerX = 0.5;
+let wantSwing = false;
 
-function getCanvasX(e) {
+function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-  return clientX - rect.left;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) / rect.width,
+    y: (clientY - rect.top) / rect.height,
+  };
 }
 
-canvas.addEventListener('mousemove', e => { pointerX = getCanvasX(e); });
-canvas.addEventListener('touchmove', e => { e.preventDefault(); pointerX = getCanvasX(e); }, { passive: false });
-canvas.addEventListener('touchstart', e => {
-  e.preventDefault();
-  pointerX = getCanvasX(e);
-  if (state.state === 'serve') serve();
-}, { passive: false });
-canvas.addEventListener('click', e => {
-  pointerX = getCanvasX(e);
-  if (state.state === 'serve') serve();
+canvas.addEventListener('mousemove', e => {
+  const c = getCanvasCoords(e);
+  pointerX = Math.max(0, Math.min(1, c.x));
 });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const c = getCanvasCoords(e);
+  pointerX = Math.max(0, Math.min(1, c.x));
+}, { passive: false });
 
-function serve() {
-  const W = canvas.width, H = canvas.height;
-  state.state = 'play';
-  state.ball.x = state.player.x + state.player.w / 2;
-  state.ball.y = state.player.y - state.ball.r - 2;
-  const angle = (Math.random() - 0.5) * 0.8;
-  state.ball.vx = Math.sin(angle) * state.ball.speed;
-  state.ball.vy = -state.ball.speed;
-  state.lastHit = 'player';
-  state.rallyCount = 0;
-  addParticles(state.ball.x, state.ball.y, 5, '#E8B931');
-}
-
-function scorePoint(winner) {
-  state.state = 'point';
-  state.pointTimer = 60;
-  if (winner === 'player') {
-    state.playerScore++;
-    document.getElementById('playerScore').textContent = state.playerScore;
-    addParticles(state.ball.x, state.ball.y, 15, '#E8B931');
-  } else {
-    state.aiScore++;
-    document.getElementById('aiScore').textContent = state.aiScore;
-    addParticles(state.ball.x, state.ball.y, 10, '#FF6B6B');
+function handleTap(e) {
+  if (e) {
+    const c = getCanvasCoords(e);
+    pointerX = Math.max(0, Math.min(1, c.x));
+  }
+  if (state.state === 'waiting' || state.state === 'missed') {
+    startRally();
+  } else if (state.state === 'playing') {
+    wantSwing = true;
   }
 }
 
-// ── Particles ──
-function addParticles(x, y, count, color) {
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  handleTap(e);
+}, { passive: false });
+canvas.addEventListener('click', handleTap);
+
+function startRally() {
+  state.rally = 0;
+  state.state = 'serving';
+  state.ball.x = state.player.x;
+  state.ball.z = 0.2;
+  state.ball.y = 0.4;
+  state.ball.vx = 0;
+  state.ball.vz = 0.022; // moving toward wall
+  state.ball.vy = 0.012;
+  state.ball.hasBounced = false;
+  updateRallyDisplay();
+}
+
+function updateRallyDisplay() {
+  const el = document.getElementById('rally');
+  el.textContent = state.rally;
+  el.classList.remove('pulse');
+  void el.offsetWidth;
+  el.classList.add('pulse');
+  setTimeout(() => el.classList.remove('pulse'), 200);
+}
+
+// ── Particles (hit effects) ──
+function addParticles(x, y, count, color, spread = 1) {
   for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (0.5 + Math.random() * 2) * spread;
     state.particles.push({
       x, y,
-      vx: (Math.random()-0.5) * 4,
-      vy: (Math.random()-0.5) * 4,
-      life: 30 + Math.random()*20,
-      maxLife: 30 + Math.random()*20,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1,
+      life: 25 + Math.random() * 20,
+      maxLife: 25 + Math.random() * 20,
       color,
-      r: 1.5 + Math.random()*2.5,
+      r: 1 + Math.random() * 2.5,
     });
   }
 }
 
 // ── Update ──
-function update() {
+function update(dt) {
   const W = canvas.width, H = canvas.height;
-  const pad = state.player;
-  const ai = state.ai;
-  const b = state.ball;
+  state.breathPhase += 0.008;
 
-  // Move player paddle toward pointer
-  const targetX = pointerX - pad.w / 2;
-  pad.x += (targetX - pad.x) * 0.18;
-  pad.x = Math.max(0, Math.min(W - pad.w, pad.x));
+  // Player follows pointer (smooth)
+  state.player.x += (pointerX - state.player.x) * 0.15;
+  state.player.x = Math.max(0.1, Math.min(0.9, state.player.x));
 
-  if (state.state === 'play') {
-    // AI paddle: track ball with slight delay and imperfection
-    const aiSpeed = 0.08 + Math.min(state.rallyCount * 0.003, 0.06);
-    const aiTarget = b.x - ai.w/2 + (Math.sin(Date.now()*0.002) * W*0.04);
-    ai.x += (aiTarget - ai.x) * aiSpeed;
-    ai.x = Math.max(0, Math.min(W - ai.w, ai.x));
+  // Swing animation
+  if (state.player.swinging) {
+    state.player.swingProgress += 0.08;
+    if (state.player.swingProgress >= 1) {
+      state.player.swinging = false;
+      state.player.swingProgress = 0;
+    }
+  }
 
-    // Move ball
+  // Ambient sparkles drift
+  state.sparkles.forEach(s => {
+    s.phase += 0.02 * s.speed;
+  });
+
+  if (state.state === 'serving' || state.state === 'playing') {
+    const b = state.ball;
+
+    // Update ball physics
     b.x += b.vx;
+    b.z += b.vz;
     b.y += b.vy;
 
-    // Side walls (bounce like padel glass!)
-    if (b.x - b.r <= 0) {
-      b.x = b.r;
-      b.vx = Math.abs(b.vx) * 0.9;
-      addParticles(b.x, b.y, 3, 'rgba(255,255,255,0.5)');
-    }
-    if (b.x + b.r >= W) {
-      b.x = W - b.r;
-      b.vx = -Math.abs(b.vx) * 0.9;
-      addParticles(b.x, b.y, 3, 'rgba(255,255,255,0.5)');
+    // Gravity on Y
+    b.vy -= 0.0008;
+
+    // Ground bounce (not primary, but adds realism)
+    if (b.y < 0.05 && b.vy < 0) {
+      b.y = 0.05;
+      b.vy = Math.abs(b.vy) * 0.55;
+      if (b.hasBounced) {
+        // second bounce = missed
+        miss();
+        return;
+      }
+      b.hasBounced = true;
+      addParticles(
+        b.x * W,
+        groundY(b) ,
+        5, 'rgba(232,185,49,0.6)', 0.6
+      );
     }
 
-    // Player paddle collision
-    if (b.vy > 0 &&
-        b.y + b.r >= pad.y &&
-        b.y + b.r <= pad.y + pad.h + b.vy + 2 &&
-        b.x >= pad.x - b.r &&
-        b.x <= pad.x + pad.w + b.r) {
-      const hitPos = (b.x - (pad.x + pad.w/2)) / (pad.w/2);
-      const speedIncrease = 1 + Math.min(state.rallyCount * 0.008, 0.15);
-      b.vy = -b.speed * speedIncrease;
-      b.vx = hitPos * b.speed * 1.2;
-      b.y = pad.y - b.r;
-      state.lastHit = 'player';
-      state.rallyCount++;
-      addParticles(b.x, b.y, 4, '#E8B931');
+    // Back wall bounce
+    if (b.z >= 0.95 && b.vz > 0) {
+      b.z = 0.95;
+      b.vz = -Math.abs(b.vz) * 0.85;
+      b.vy = Math.max(b.vy, 0.004); // wall gives slight lift
+      state.state = 'playing';
+
+      // Wall impact particles (in screen coords)
+      const sc = ballScreen(b);
+      addParticles(sc.x, sc.y, 10, 'rgba(200,230,220,0.8)', 1.3);
     }
 
-    // AI paddle collision
-    if (b.vy < 0 &&
-        b.y - b.r <= ai.y + ai.h &&
-        b.y - b.r >= ai.y - Math.abs(b.vy) - 2 &&
-        b.x >= ai.x - b.r &&
-        b.x <= ai.x + ai.w + b.r) {
-      const hitPos = (b.x - (ai.x + ai.w/2)) / (ai.w/2);
-      const speedIncrease = 1 + Math.min(state.rallyCount * 0.008, 0.15);
-      b.vy = b.speed * speedIncrease;
-      b.vx = hitPos * b.speed * 1.0;
-      b.y = ai.y + ai.h + b.r;
-      state.lastHit = 'ai';
-      state.rallyCount++;
-      addParticles(b.x, b.y, 4, 'rgba(255,255,255,0.6)');
+    // Side wall bounces (rare)
+    if (b.x <= 0.02 && b.vx < 0) {
+      b.x = 0.02;
+      b.vx = Math.abs(b.vx) * 0.85;
+      const sc = ballScreen(b);
+      addParticles(sc.x, sc.y, 4, 'rgba(200,230,220,0.6)', 0.8);
+    }
+    if (b.x >= 0.98 && b.vx > 0) {
+      b.x = 0.98;
+      b.vx = -Math.abs(b.vx) * 0.85;
+      const sc = ballScreen(b);
+      addParticles(sc.x, sc.y, 4, 'rgba(200,230,220,0.6)', 0.8);
     }
 
-    // Score
-    if (b.y - b.r > H + 10) scorePoint('ai');
-    if (b.y + b.r < -10) scorePoint('player');
+    // Player hit zone check
+    // When ball is close (z < 0.25) and moving toward player (vz < 0)
+    if (b.z < 0.3 && b.vz < 0 && state.state === 'playing') {
+      const dx = Math.abs(b.x - state.player.x);
+      const inReach = dx < 0.18; // generous reach
+
+      if (wantSwing) {
+        wantSwing = false;
+        state.player.swinging = true;
+        state.player.swingProgress = 0;
+
+        if (inReach && b.y < 0.6 && b.y > 0.02) {
+          // HIT!
+          state.rally++;
+          if (state.rally > bestRally) {
+            bestRally = state.rally;
+            try { localStorage.setItem('acePadelBest', bestRally); } catch(e) {}
+            document.getElementById('best').textContent = bestRally;
+          }
+          updateRallyDisplay();
+
+          // Send ball back toward wall with angle based on player position
+          b.vz = 0.022 + Math.random() * 0.006;
+          b.vx = (b.x - state.player.x) * -0.02 + (Math.random() - 0.5) * 0.008;
+          b.vy = 0.010 + Math.random() * 0.008;
+          b.hasBounced = false;
+
+          // Hit particles
+          const sc = ballScreen(b);
+          addParticles(sc.x, sc.y, 8, '#E8B931', 1.2);
+        } else {
+          // Swing and miss — ball continues
+        }
+      }
+    }
+
+    // If ball went past player
+    if (b.z < 0) {
+      miss();
+    }
   }
 
-  if (state.state === 'point') {
-    state.pointTimer--;
-    if (state.pointTimer <= 0) {
-      state.state = 'serve';
-      initPositions();
+  if (state.state === 'missed') {
+    state.missedTimer--;
+    if (state.missedTimer <= 0) {
+      state.state = 'waiting';
     }
   }
 
-  // Particles
+  // Particles update
   state.particles = state.particles.filter(p => {
     p.x += p.vx;
     p.y += p.vy;
-    p.vx *= 0.96;
-    p.vy *= 0.96;
+    p.vy += 0.15;
+    p.vx *= 0.95;
     p.life--;
     return p.life > 0;
   });
+}
+
+function miss() {
+  state.state = 'missed';
+  state.missedTimer = 90;
+  const sc = ballScreen(state.ball);
+  addParticles(sc.x, sc.y, 12, 'rgba(255,120,120,0.6)', 1.4);
+}
+
+// ── Coordinate helpers ──
+// Convert 3D ball (x, z, y) to 2D screen coords with perspective
+function ballScreen(b) {
+  const W = canvas.width, H = canvas.height;
+
+  // Perspective: distant things (high z) appear smaller and higher in frame
+  // Floor plane goes from player (z=0) at bottom to wall (z=1) at horizon
+  const horizonY = H * 0.25;  // where wall base meets floor
+  const playerBaseY = H * 0.88; // where player stands
+  const floorY = horizonY + (playerBaseY - horizonY) * (1 - b.z);
+
+  // Horizontal vanishing point
+  const vanishX = W * 0.5;
+  const screenX = vanishX + (b.x - 0.5) * W * (1 - b.z * 0.5);
+
+  // Y offset from ball height above ground
+  const perspectiveScale = 1 - b.z * 0.6;
+  const yOffset = b.y * H * 0.5 * perspectiveScale;
+
+  return {
+    x: screenX,
+    y: floorY - yOffset,
+    scale: perspectiveScale,
+  };
+}
+
+function groundY(b) {
+  const H = canvas.height;
+  const horizonY = H * 0.25;
+  const playerBaseY = H * 0.88;
+  return horizonY + (playerBaseY - horizonY) * (1 - b.z);
 }
 
 // ── Draw ──
 function draw() {
   const W = canvas.width, H = canvas.height;
 
-  // Court background
-  ctx.fillStyle = '#1B7A4B';
-  ctx.fillRect(0, 0, W, H);
+  // ─── SKY / WALL BACKDROP ───
+  const horizonY = H * 0.25;
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, '#1a3a3a');
+  skyGrad.addColorStop(1, '#2d5555');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, horizonY);
 
-  // Subtle court gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(0,0,0,0.15)');
-  grad.addColorStop(0.5, 'rgba(0,0,0,0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.15)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
+  // ─── FLOOR (perspective court) ───
+  const floorGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+  floorGrad.addColorStop(0, '#0f3a28');
+  floorGrad.addColorStop(0.5, '#1B7A4B');
+  floorGrad.addColorStop(1, '#228B5C');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, horizonY, W, H - horizonY);
 
-  // Court lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  // ─── GLASS BACK WALL ───
+  // Subtle reflective panels behind horizon
+  const wallTop = H * 0.05;
+  const wallGrad = ctx.createLinearGradient(0, wallTop, 0, horizonY);
+  wallGrad.addColorStop(0, 'rgba(180,220,210,0.08)');
+  wallGrad.addColorStop(0.5, 'rgba(140,180,170,0.15)');
+  wallGrad.addColorStop(1, 'rgba(100,150,140,0.25)');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, wallTop, W, horizonY - wallTop);
+
+  // Wall panel divisions (glass seams)
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const x = W * (i / 4);
+    ctx.beginPath();
+    ctx.moveTo(x, wallTop);
+    ctx.lineTo(x, horizonY);
+    ctx.stroke();
+  }
+  // Wall top edge
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
   ctx.lineWidth = 1.5;
-
-  // Outer boundary
-  const m = W * 0.04;
-  ctx.strokeRect(m, m, W - m*2, H - m*2);
-
-  // Center line (net)
   ctx.beginPath();
-  ctx.moveTo(m, H/2);
-  ctx.lineTo(W-m, H/2);
+  ctx.moveTo(0, wallTop);
+  ctx.lineTo(W, wallTop);
+  ctx.stroke();
+  // Wall base (meets floor)
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.lineTo(W, horizonY);
   ctx.stroke();
 
-  // Net posts (small dots)
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
-  ctx.beginPath(); ctx.arc(m, H/2, 3, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(W-m, H/2, 3, 0, Math.PI*2); ctx.fill();
-
-  // Service boxes
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 1;
-  // Center service line
-  ctx.beginPath(); ctx.moveTo(W/2, H*0.25); ctx.lineTo(W/2, H*0.75); ctx.stroke();
-  // Service lines
-  ctx.beginPath(); ctx.moveTo(m, H*0.25); ctx.lineTo(W-m, H*0.25); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(m, H*0.75); ctx.lineTo(W-m, H*0.75); ctx.stroke();
-
-  // Glass wall effect (top and bottom)
-  const glassGrad1 = ctx.createLinearGradient(0, 0, 0, m*2);
-  glassGrad1.addColorStop(0, 'rgba(150,200,180,0.15)');
-  glassGrad1.addColorStop(1, 'rgba(150,200,180,0)');
-  ctx.fillStyle = glassGrad1;
-  ctx.fillRect(0, 0, W, m*2);
-
-  const glassGrad2 = ctx.createLinearGradient(0, H, 0, H - m*2);
-  glassGrad2.addColorStop(0, 'rgba(150,200,180,0.15)');
-  glassGrad2.addColorStop(1, 'rgba(150,200,180,0)');
-  ctx.fillStyle = glassGrad2;
-  ctx.fillRect(0, H - m*2, W, m*2);
-
-  // AI Paddle
-  const ai = state.ai;
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.beginPath();
-  ctx.roundRect(ai.x, ai.y, ai.w, ai.h, 3);
-  ctx.fill();
-
-  // Player Paddle
-  const pad = state.player;
-  ctx.fillStyle = '#E8B931';
-  ctx.shadowColor = 'rgba(232,185,49,0.5)';
-  ctx.shadowBlur = 12;
-  ctx.beginPath();
-  ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 3);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-
-  // Ball
-  const b = state.ball;
-  if (state.state !== 'point') {
-    // Ball shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  // ─── AMBIENT SPARKLES ON WALL ───
+  state.sparkles.forEach(s => {
+    const alpha = (Math.sin(s.phase) + 1) * 0.5 * 0.4;
+    const sx = s.x * W;
+    const sy = wallTop + s.y * (horizonY - wallTop);
+    ctx.fillStyle = `rgba(255,255,255,${alpha * 0.3})`;
     ctx.beginPath();
-    ctx.ellipse(b.x + 2, b.y + 2, b.r, b.r * 0.7, 0, 0, Math.PI*2);
+    ctx.arc(sx, sy, 1, 0, Math.PI * 2);
     ctx.fill();
+  });
+
+  // ─── COURT LINES (perspective) ───
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+
+  // Side lines (converging to vanishing point)
+  ctx.beginPath();
+  ctx.moveTo(W * 0.02, H);
+  ctx.lineTo(W * 0.3, horizonY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(W * 0.98, H);
+  ctx.lineTo(W * 0.7, horizonY);
+  ctx.stroke();
+
+  // Service line (midway, perspective)
+  const serviceLineY = horizonY + (H - horizonY) * 0.45;
+  const serviceLineLeft = W * 0.5 - (W * 0.5 - W * 0.3) * (1 - 0.45);
+  const serviceLineRight = W * 0.5 + (W * 0.5 - W * 0.3) * (1 - 0.45);
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.15, serviceLineY);
+  ctx.lineTo(W * 0.85, serviceLineY);
+  ctx.stroke();
+
+  // Center line (running toward wall)
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5, H);
+  ctx.lineTo(W * 0.5, horizonY);
+  ctx.stroke();
+
+  // ─── BALL SHADOW (on floor) ───
+  const b = state.ball;
+  if (state.state !== 'waiting' && state.state !== 'missed') {
+    const gY = groundY(b);
+    const shadowX = ballScreen({ x: b.x, z: b.z, y: 0 }).x;
+    const perspectiveScale = 1 - b.z * 0.6;
+    const shadowAlpha = 0.3 * (1 - Math.min(b.y / 0.5, 1));
+    ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+    ctx.beginPath();
+    ctx.ellipse(shadowX, gY, 8 * perspectiveScale, 3 * perspectiveScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ─── PLAYER (silhouette at bottom) ───
+  const playerScreenX = W * 0.5 + (state.player.x - 0.5) * W * 0.8;
+  const playerY = H * 0.88;
+  drawPlayer(playerScreenX, playerY, state.player.swingProgress, state.player.swinging);
+
+  // ─── BALL ───
+  if (state.state !== 'waiting' && state.state !== 'missed') {
+    const sc = ballScreen(b);
+    const ballR = 7 * sc.scale;
+
+    // Motion glow
+    ctx.shadowColor = 'rgba(223,255,0,0.5)';
+    ctx.shadowBlur = 12 * sc.scale;
 
     // Ball
     ctx.fillStyle = '#DFFF00';
-    ctx.shadowColor = 'rgba(223,255,0,0.4)';
-    ctx.shadowBlur = 8;
     ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+    ctx.arc(sc.x, sc.y, ballR, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Ball seam line
-    ctx.strokeStyle = 'rgba(180,210,0,0.6)';
-    ctx.lineWidth = 0.8;
+    // Ball seam
+    ctx.strokeStyle = 'rgba(180,210,0,0.7)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r * 0.65, -0.3, Math.PI + 0.3);
+    ctx.arc(sc.x, sc.y, ballR * 0.6, -0.3, Math.PI + 0.3);
     ctx.stroke();
   }
 
-  // Particles
+  // ─── PARTICLES ───
   state.particles.forEach(p => {
     const alpha = p.life / p.maxLife;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI*2);
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
 
-  // Serve prompt
-  if (state.state === 'serve') {
-    ctx.fillStyle = 'rgba(232,185,49,0.9)';
-    ctx.font = `600 ${Math.max(W*0.035, 12)}px 'DM Sans', sans-serif`;
-    ctx.textAlign = 'center';
-    const pulse = 0.7 + Math.sin(Date.now() * 0.004) * 0.3;
+  // ─── UI MESSAGES ───
+  if (state.state === 'waiting') {
+    ctx.fillStyle = 'rgba(232,185,49,0.95)';
+    const pulse = 0.7 + Math.sin(state.breathPhase * 5) * 0.3;
     ctx.globalAlpha = pulse;
-    ctx.fillText('TAP TO SERVE', W/2, H * 0.55);
+    ctx.font = `600 ${Math.max(W * 0.04, 14)}px 'DM Sans', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('TAP TO START RALLY', W/2, H * 0.55);
+
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = `400 ${Math.max(W * 0.028, 11)}px 'DM Sans', sans-serif`;
+    ctx.fillText('Move to position • Tap to hit', W/2, H * 0.55 + 22);
     ctx.globalAlpha = 1;
   }
 
-  // Rally counter during play
-  if (state.state === 'play' && state.rallyCount > 2) {
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.font = `bold ${W*0.08}px 'Bebas Neue', cursive`;
+  if (state.state === 'missed') {
+    const alpha = Math.min(state.missedTimer / 90, 1);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(255,180,180,0.9)';
+    ctx.font = `600 ${Math.max(W * 0.045, 15)}px 'DM Sans', sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(state.rallyCount, W/2, H/2 + W*0.03);
+    ctx.fillText('Nice rally!', W/2, H * 0.5);
+    ctx.fillStyle = 'rgba(232,185,49,0.8)';
+    ctx.font = `400 ${Math.max(W * 0.03, 12)}px 'DM Sans', sans-serif`;
+    ctx.fillText('Tap to go again', W/2, H * 0.5 + 24);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Draw player silhouette ──
+function drawPlayer(x, y, swingProg, swinging) {
+  const size = canvas.width * 0.09;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4, size * 0.7, size * 0.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body (simple silhouette)
+  ctx.fillStyle = '#0B1F15';
+  // Torso
+  ctx.beginPath();
+  ctx.roundRect(x - size*0.25, y - size*1.2, size*0.5, size*0.8, size*0.15);
+  ctx.fill();
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(x, y - size*1.4, size*0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs
+  ctx.fillStyle = '#0B1F15';
+  ctx.beginPath();
+  ctx.roundRect(x - size*0.22, y - size*0.4, size*0.15, size*0.45, size*0.08);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(x + size*0.07, y - size*0.4, size*0.15, size*0.45, size*0.08);
+  ctx.fill();
+
+  // Racket arm (animates on swing)
+  let armAngle = -0.3; // resting angle
+  if (swinging) {
+    // Swing motion: pull back then forward
+    if (swingProg < 0.4) {
+      armAngle = -0.3 - swingProg * 1.5;
+    } else {
+      armAngle = -0.3 - (0.4 * 1.5) + (swingProg - 0.4) * 2.5;
+    }
+  }
+
+  const shoulderX = x + size*0.2;
+  const shoulderY = y - size*0.95;
+  const armLen = size * 0.55;
+  const racketX = shoulderX + Math.cos(armAngle) * armLen;
+  const racketY = shoulderY + Math.sin(armAngle) * armLen;
+
+  // Arm
+  ctx.strokeStyle = '#0B1F15';
+  ctx.lineWidth = size * 0.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, shoulderY);
+  ctx.lineTo(racketX, racketY);
+  ctx.stroke();
+
+  // Racket head
+  ctx.fillStyle = '#E8B931';
+  ctx.strokeStyle = '#0B1F15';
+  ctx.lineWidth = size * 0.04;
+  ctx.beginPath();
+  ctx.ellipse(racketX, racketY, size * 0.22, size * 0.28, armAngle + Math.PI/2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Racket strings (subtle)
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 0.5;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(racketX + Math.cos(armAngle + Math.PI/2) * size * 0.22, racketY + Math.sin(armAngle + Math.PI/2) * size * 0.22);
+    ctx.lineTo(racketX - Math.cos(armAngle + Math.PI/2) * size * 0.22, racketY - Math.sin(armAngle + Math.PI/2) * size * 0.22);
+    ctx.stroke();
+  }
+
+  // Swing arc effect
+  if (swinging && swingProg > 0.4 && swingProg < 0.8) {
+    ctx.strokeStyle = `rgba(232,185,49,${(0.8 - swingProg) * 0.8})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(shoulderX, shoulderY, armLen * 1.1, armAngle - 0.8, armAngle + 0.3);
+    ctx.stroke();
   }
 }
 
 // ── Loop ──
-function loop() {
-  update();
+let lastTime = 0;
+function loop(t) {
+  const dt = Math.min(t - lastTime, 32);
+  lastTime = t;
+  update(dt);
   draw();
   requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);
 
-// ── Handle window resize ──
+// ── Resize handler ──
 window.addEventListener('resize', () => {
   resize();
-  initPositions();
 });
 </script>
 
