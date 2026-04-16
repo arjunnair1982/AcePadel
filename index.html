@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ace Padel Coach — Your AI Padel Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --court-green: #1B4332;
+    --court-green-light: #2D6A4F;
+    --court-line: rgba(255,255,255,0.85);
+    --gold: #E8B931;
+    --gold-glow: #F5D060;
+    --cream: #F5F5F0;
+    --dark: #0B1F15;
+    --text-light: rgba(255,255,255,0.9);
+    --text-muted: rgba(255,255,255,0.55);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--dark);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text-light);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    position: relative;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 16px 20px 8px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+  }
+  .header h1 {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 2.2rem;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    line-height: 1;
+    text-shadow: 0 2px 20px rgba(232,185,49,0.3);
+  }
+  .header p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── GAME AREA ── */
+  .game-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    background: var(--court-green);
+    border-radius: 8px;
+    box-shadow:
+      0 0 60px rgba(27,67,50,0.6),
+      inset 0 0 80px rgba(0,0,0,0.2);
+    touch-action: none;
+  }
+
+  /* ── SCORE OVERLAY ── */
+  .score-bar {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    z-index: 15;
+    background: rgba(11,31,21,0.75);
+    backdrop-filter: blur(10px);
+    padding: 6px 20px;
+    border-radius: 100px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .score-bar .label {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+  }
+  .score-bar .val {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1.4rem;
+    color: var(--gold);
+    min-width: 20px;
+    text-align: center;
+  }
+  .score-bar .divider {
+    width: 1px;
+    height: 20px;
+    background: rgba(255,255,255,0.15);
+  }
+
+  /* ── BOTTOM PANEL ── */
+  .bottom-panel {
+    flex-shrink: 0;
+    padding: 12px 20px 20px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+  }
+  .coach-prompt {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    letter-spacing: 0.01em;
+  }
+  .coach-prompt strong {
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .prompt-pills {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .prompt-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 100px;
+    border: 1px solid rgba(232,185,49,0.25);
+    background: rgba(232,185,49,0.08);
+    color: var(--gold);
+    font-size: 0.72rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .pill:hover, .pill:active {
+    background: rgba(232,185,49,0.18);
+    border-color: rgba(232,185,49,0.45);
+    transform: scale(1.03);
+  }
+
+  .credit {
+    margin-top: 10px;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+  }
+  .credit a {
+    color: var(--gold);
+    text-decoration: none;
+    opacity: 0.7;
+  }
+
+  /* ── FADE IN ── */
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(12px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+  .header { animation: fadeUp 0.6s ease both; }
+  .game-container { animation: fadeUp 0.6s 0.1s ease both; }
+  .bottom-panel { animation: fadeUp 0.6s 0.2s ease both; }
+
+  /* ── WIDGET OVERRIDE ── */
+  elevenlabs-convai {
+    z-index: 100;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (min-width: 768px) {
+    .header h1 { font-size: 2.8rem; }
+    .header p { font-size: 0.95rem; }
+    .score-bar .val { font-size: 1.6rem; }
+    .pill { font-size: 0.8rem; padding: 8px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="header">
+    <h1>ACE PADEL COACH</h1>
+    <p>Tap to rally &bull; Talk to your AI coach anytime</p>
+  </header>
+
+  <div class="game-container">
+    <div class="score-bar">
+      <div><div class="label">YOU</div><div class="val" id="playerScore">0</div></div>
+      <div class="divider"></div>
+      <div><div class="label">ACE</div><div class="val" id="aiScore">0</div></div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div class="bottom-panel">
+    <p class="coach-prompt">Tap the <strong>widget</strong> to talk to Ace &mdash; ask anything about padel</p>
+    <div class="prompt-pills">
+      <div class="pill">How do I hit a bandeja?</div>
+      <div class="pill">Best racket for beginners?</div>
+      <div class="pill">Where should I position?</div>
+      <div class="pill">Explain the Star Point rule</div>
+    </div>
+    <p class="credit">Built by <a href="https://lisbonaiprograms.com" target="_blank">Lisbona AI Programs</a></p>
+  </div>
+
+</div>
+
+<!-- ELEVENLABS WIDGET -->
+<elevenlabs-convai agent-id="agent_5401kp98t84kecwvebyaskr0e07v"></elevenlabs-convai>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
+
+<script>
+// ═══════════════════════════════════════════
+//  MINI PADEL GAME — top-down 2D rally
+// ═══════════════════════════════════════════
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// ── Sizing ──
+function resize() {
+  const container = canvas.parentElement;
+  const maxW = Math.min(container.clientWidth - 24, 420);
+  const maxH = container.clientHeight - 50;
+  const aspect = 2 / 1; // padel court is 2:1
+  let w = maxW;
+  let h = w / aspect;
+  if (h > maxH) { h = maxH; w = h * aspect; }
+  canvas.width = Math.floor(w);
+  canvas.height = Math.floor(h);
+}
+resize();
+window.addEventListener('resize', () => { resize(); });
+
+// ── Game State ──
+const state = {
+  playerScore: 0,
+  aiScore: 0,
+  ball: { x:0, y:0, vx:0, vy:0, r:0, speed:0 },
+  player: { x:0, y:0, w:0, h:0 },
+  ai: { x:0, y:0, w:0, h:0 },
+  serving: true,
+  serveTimer: 0,
+  rallyCount: 0,
+  particles: [],
+  state: 'serve', // serve | play | point
+  pointTimer: 0,
+  lastHit: 'none',
+};
+
+function initPositions() {
+  const W = canvas.width, H = canvas.height;
+  const paddleW = W * 0.18, paddleH = H * 0.03;
+  const ballR = Math.max(W * 0.018, 4);
+
+  state.player = { x: W/2 - paddleW/2, y: H * 0.85, w: paddleW, h: paddleH };
+  state.ai     = { x: W/2 - paddleW/2, y: H * 0.12, w: paddleW, h: paddleH };
+  state.ball   = { x: W/2, y: H * 0.78, vx: 0, vy: 0, r: ballR, speed: H * 0.008 };
+  state.lastHit = 'none';
+  state.rallyCount = 0;
+}
+initPositions();
+
+// ── Input ──
+let pointerX = canvas.width / 2;
+
+function getCanvasX(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  return clientX - rect.left;
+}
+
+canvas.addEventListener('mousemove', e => { pointerX = getCanvasX(e); });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); pointerX = getCanvasX(e); }, { passive: false });
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  pointerX = getCanvasX(e);
+  if (state.state === 'serve') serve();
+}, { passive: false });
+canvas.addEventListener('click', e => {
+  pointerX = getCanvasX(e);
+  if (state.state === 'serve') serve();
+});
+
+function serve() {
+  const W = canvas.width, H = canvas.height;
+  state.state = 'play';
+  state.ball.x = state.player.x + state.player.w / 2;
+  state.ball.y = state.player.y - state.ball.r - 2;
+  const angle = (Math.random() - 0.5) * 0.8;
+  state.ball.vx = Math.sin(angle) * state.ball.speed;
+  state.ball.vy = -state.ball.speed;
+  state.lastHit = 'player';
+  state.rallyCount = 0;
+  addParticles(state.ball.x, state.ball.y, 5, '#E8B931');
+}
+
+function scorePoint(winner) {
+  state.state = 'point';
+  state.pointTimer = 60;
+  if (winner === 'player') {
+    state.playerScore++;
+    document.getElementById('playerScore').textContent = state.playerScore;
+    addParticles(state.ball.x, state.ball.y, 15, '#E8B931');
+  } else {
+    state.aiScore++;
+    document.getElementById('aiScore').textContent = state.aiScore;
+    addParticles(state.ball.x, state.ball.y, 10, '#FF6B6B');
+  }
+}
+
+// ── Particles ──
+function addParticles(x, y, count, color) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x, y,
+      vx: (Math.random()-0.5) * 4,
+      vy: (Math.random()-0.5) * 4,
+      life: 30 + Math.random()*20,
+      maxLife: 30 + Math.random()*20,
+      color,
+      r: 1.5 + Math.random()*2.5,
+    });
+  }
+}
+
+// ── Update ──
+function update() {
+  const W = canvas.width, H = canvas.height;
+  const pad = state.player;
+  const ai = state.ai;
+  const b = state.ball;
+
+  // Move player paddle toward pointer
+  const targetX = pointerX - pad.w / 2;
+  pad.x += (targetX - pad.x) * 0.18;
+  pad.x = Math.max(0, Math.min(W - pad.w, pad.x));
+
+  if (state.state === 'play') {
+    // AI paddle: track ball with slight delay and imperfection
+    const aiSpeed = 0.08 + Math.min(state.rallyCount * 0.003, 0.06);
+    const aiTarget = b.x - ai.w/2 + (Math.sin(Date.now()*0.002) * W*0.04);
+    ai.x += (aiTarget - ai.x) * aiSpeed;
+    ai.x = Math.max(0, Math.min(W - ai.w, ai.x));
+
+    // Move ball
+    b.x += b.vx;
+    b.y += b.vy;
+
+    // Side walls (bounce like padel glass!)
+    if (b.x - b.r <= 0) {
+      b.x = b.r;
+      b.vx = Math.abs(b.vx) * 0.9;
+      addParticles(b.x, b.y, 3, 'rgba(255,255,255,0.5)');
+    }
+    if (b.x + b.r >= W) {
+      b.x = W - b.r;
+      b.vx = -Math.abs(b.vx) * 0.9;
+      addParticles(b.x, b.y, 3, 'rgba(255,255,255,0.5)');
+    }
+
+    // Player paddle collision
+    if (b.vy > 0 &&
+        b.y + b.r >= pad.y &&
+        b.y + b.r <= pad.y + pad.h + b.vy + 2 &&
+        b.x >= pad.x - b.r &&
+        b.x <= pad.x + pad.w + b.r) {
+      const hitPos = (b.x - (pad.x + pad.w/2)) / (pad.w/2);
+      const speedIncrease = 1 + Math.min(state.rallyCount * 0.008, 0.15);
+      b.vy = -b.speed * speedIncrease;
+      b.vx = hitPos * b.speed * 1.2;
+      b.y = pad.y - b.r;
+      state.lastHit = 'player';
+      state.rallyCount++;
+      addParticles(b.x, b.y, 4, '#E8B931');
+    }
+
+    // AI paddle collision
+    if (b.vy < 0 &&
+        b.y - b.r <= ai.y + ai.h &&
+        b.y - b.r >= ai.y - Math.abs(b.vy) - 2 &&
+        b.x >= ai.x - b.r &&
+        b.x <= ai.x + ai.w + b.r) {
+      const hitPos = (b.x - (ai.x + ai.w/2)) / (ai.w/2);
+      const speedIncrease = 1 + Math.min(state.rallyCount * 0.008, 0.15);
+      b.vy = b.speed * speedIncrease;
+      b.vx = hitPos * b.speed * 1.0;
+      b.y = ai.y + ai.h + b.r;
+      state.lastHit = 'ai';
+      state.rallyCount++;
+      addParticles(b.x, b.y, 4, 'rgba(255,255,255,0.6)');
+    }
+
+    // Score
+    if (b.y - b.r > H + 10) scorePoint('ai');
+    if (b.y + b.r < -10) scorePoint('player');
+  }
+
+  if (state.state === 'point') {
+    state.pointTimer--;
+    if (state.pointTimer <= 0) {
+      state.state = 'serve';
+      initPositions();
+    }
+  }
+
+  // Particles
+  state.particles = state.particles.filter(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.96;
+    p.vy *= 0.96;
+    p.life--;
+    return p.life > 0;
+  });
+}
+
+// ── Draw ──
+function draw() {
+  const W = canvas.width, H = canvas.height;
+
+  // Court background
+  ctx.fillStyle = '#1B7A4B';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle court gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(0,0,0,0.15)');
+  grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.15)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Court lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1.5;
+
+  // Outer boundary
+  const m = W * 0.04;
+  ctx.strokeRect(m, m, W - m*2, H - m*2);
+
+  // Center line (net)
+  ctx.beginPath();
+  ctx.moveTo(m, H/2);
+  ctx.lineTo(W-m, H/2);
+  ctx.stroke();
+
+  // Net posts (small dots)
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.beginPath(); ctx.arc(m, H/2, 3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(W-m, H/2, 3, 0, Math.PI*2); ctx.fill();
+
+  // Service boxes
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1;
+  // Center service line
+  ctx.beginPath(); ctx.moveTo(W/2, H*0.25); ctx.lineTo(W/2, H*0.75); ctx.stroke();
+  // Service lines
+  ctx.beginPath(); ctx.moveTo(m, H*0.25); ctx.lineTo(W-m, H*0.25); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(m, H*0.75); ctx.lineTo(W-m, H*0.75); ctx.stroke();
+
+  // Glass wall effect (top and bottom)
+  const glassGrad1 = ctx.createLinearGradient(0, 0, 0, m*2);
+  glassGrad1.addColorStop(0, 'rgba(150,200,180,0.15)');
+  glassGrad1.addColorStop(1, 'rgba(150,200,180,0)');
+  ctx.fillStyle = glassGrad1;
+  ctx.fillRect(0, 0, W, m*2);
+
+  const glassGrad2 = ctx.createLinearGradient(0, H, 0, H - m*2);
+  glassGrad2.addColorStop(0, 'rgba(150,200,180,0.15)');
+  glassGrad2.addColorStop(1, 'rgba(150,200,180,0)');
+  ctx.fillStyle = glassGrad2;
+  ctx.fillRect(0, H - m*2, W, m*2);
+
+  // AI Paddle
+  const ai = state.ai;
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath();
+  ctx.roundRect(ai.x, ai.y, ai.w, ai.h, 3);
+  ctx.fill();
+
+  // Player Paddle
+  const pad = state.player;
+  ctx.fillStyle = '#E8B931';
+  ctx.shadowColor = 'rgba(232,185,49,0.5)';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 3);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Ball
+  const b = state.ball;
+  if (state.state !== 'point') {
+    // Ball shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(b.x + 2, b.y + 2, b.r, b.r * 0.7, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Ball
+    ctx.fillStyle = '#DFFF00';
+    ctx.shadowColor = 'rgba(223,255,0,0.4)';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Ball seam line
+    ctx.strokeStyle = 'rgba(180,210,0,0.6)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r * 0.65, -0.3, Math.PI + 0.3);
+    ctx.stroke();
+  }
+
+  // Particles
+  state.particles.forEach(p => {
+    const alpha = p.life / p.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Serve prompt
+  if (state.state === 'serve') {
+    ctx.fillStyle = 'rgba(232,185,49,0.9)';
+    ctx.font = `600 ${Math.max(W*0.035, 12)}px 'DM Sans', sans-serif`;
+    ctx.textAlign = 'center';
+    const pulse = 0.7 + Math.sin(Date.now() * 0.004) * 0.3;
+    ctx.globalAlpha = pulse;
+    ctx.fillText('TAP TO SERVE', W/2, H * 0.55);
+    ctx.globalAlpha = 1;
+  }
+
+  // Rally counter during play
+  if (state.state === 'play' && state.rallyCount > 2) {
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.font = `bold ${W*0.08}px 'Bebas Neue', cursive`;
+    ctx.textAlign = 'center';
+    ctx.fillText(state.rallyCount, W/2, H/2 + W*0.03);
+  }
+}
+
+// ── Loop ──
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ── Handle window resize ──
+window.addEventListener('resize', () => {
+  resize();
+  initPositions();
+});
+</script>
+
+</body>
+</html>
